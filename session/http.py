@@ -14,6 +14,8 @@ from output.store import initialize_air_schema, open_air_store
 from record.reading import read_record
 from record.repository import initialize_record_schema
 from record.sealing import seal_room
+from relay.repository import initialize_relay_link_schema, initialize_relay_receipt_schema
+from relay.service import relay_off, relay_on
 from session.room import get_room, open_room
 from session.store import BusinessError, encode, identifier, initialize_room_schema, open_control_store
 from turn.closing import end_turn
@@ -42,8 +44,10 @@ class LiveService:
             initialize_turn_receipts(db)
             initialize_chair_schema(db)
             initialize_record_schema(db)
+            initialize_relay_receipt_schema(db)
         with self.air() as db:
             initialize_air_schema(db)
+            initialize_relay_link_schema(db)
 
     def control(self):
         return open_control_store(self.control_path)
@@ -99,12 +103,21 @@ ROUTES = {
     '/status': (status, ('room', 'request_id')),
     '/seal_room': (seal_room, ('room', 'request_id')),
     '/read_record': (read_record, ('room', 'record_id')),
+    '/relay_on': (relay_on, ('room', 'source_room', 'request_id')),
+    '/relay_off': (relay_off, ('room', 'relay_id', 'request_id')),
     '/room': (_read_room, ('room',)),
     '/turns': (_read_turns, ('room',)),
     '/air': (_read_air, ('room',)),
 }
 
-LIMITS = {'room': 64, 'turn_id': 256, 'interruption_id': 256, 'record_id': 256}
+LIMITS = {
+    'room': 64,
+    'source_room': 64,
+    'relay_id': 256,
+    'turn_id': 256,
+    'interruption_id': 256,
+    'record_id': 256,
+}
 
 
 def dispatch_request(service, path, payload):

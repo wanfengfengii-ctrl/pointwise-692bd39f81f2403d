@@ -15,6 +15,20 @@ class SegmentOrigin:
     air_id: int
 
 
+@dataclass(frozen=True)
+class RelaySegmentOrigin:
+    """转播段出处。
+
+    ``air_id`` 是本旁听房实播序列中的启段序；``source_air_id`` 是该声源
+    在主房的原启声序；``relay_id`` 与 ``source_room`` 标识转播关系和主房。
+    """
+
+    air_id: int
+    relay_id: str
+    source_room: str
+    source_air_id: int
+
+
 def _require(condition):
     if not condition:
         raise ValueError('air action has inconsistent provenance')
@@ -59,6 +73,18 @@ def _chair_action(db, action, resident):
 
 
 def resolve_origin(db, action):
+    if action.relay_id is not None:
+        # 转播段出处直接取自旁听房实播原据上的转播落账，不依赖主房会务
+        # （主持原单）是否已核实；主房待核期间退出的旁听房仍可封册。
+        if action.after is None:
+            return None
+        _require(action.source_room is not None and action.source_air_id is not None)
+        return RelaySegmentOrigin(
+            air_id=action.air_id,
+            relay_id=action.relay_id,
+            source_room=action.source_room,
+            source_air_id=action.source_air_id,
+        )
     turn = get_turn(db, action.room, action.turn_id)
     _require(turn is not None)
     resident = SoundSource('resident', turn.turn_id)

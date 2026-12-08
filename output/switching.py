@@ -2,11 +2,17 @@ from output.airlog import append_air_action, latest_air_id
 from output.receipts import AirReceipt, get_air_receipt, save_air_receipt
 from output.routing import SoundSource, get_source, replace_source
 from output.store import air_transaction
+from relay.air import propagate_relay_change
+from relay.repository import active_relay_as_observer
 
 
 def _switch(db, room, kind, request_id, before, after, turn_id, interruption_id=None):
     replace_source(db, room, before, after)
-    return append_air_action(db, room, kind, request_id, before, after, turn_id, interruption_id)
+    air_id = append_air_action(db, room, kind, request_id, before, after, turn_id, interruption_id)
+    propagate_relay_change(
+        db, room, air_id, request_id, before, after, turn_id, interruption_id
+    )
+    return air_id
 
 
 def _retired(db, room, turn_id):
@@ -21,6 +27,9 @@ def connect_resident(db, room, request_id, turn_id):
         receipt = get_air_receipt(db, room, kind, request_id)
         if receipt is not None:
             return receipt
+        # 旁听接入期间禁止本房开启本地声源，即使本房已随主房静音。
+        if active_relay_as_observer(db, room) is not None:
+            return save_air_receipt(db, AirReceipt(room, kind, request_id, 'rejected', error='relay_active'))
         if get_source(db, room) is not None:
             return save_air_receipt(db, AirReceipt(room, kind, request_id, 'rejected', error='source_busy'))
         after = SoundSource('resident', turn_id)

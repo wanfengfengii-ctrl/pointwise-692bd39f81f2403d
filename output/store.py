@@ -21,7 +21,9 @@ def initialize_air_schema(db):
         CREATE TABLE IF NOT EXISTS air_actions (
             room TEXT NOT NULL, air_id INTEGER NOT NULL, kind TEXT NOT NULL, request_id TEXT NOT NULL,
             before_kind TEXT, before_id TEXT, after_kind TEXT, after_id TEXT,
-            turn_id TEXT NOT NULL, interruption_id TEXT, PRIMARY KEY(room, air_id)
+            turn_id TEXT NOT NULL, interruption_id TEXT,
+            relay_id TEXT, source_room TEXT, source_air_id INTEGER,
+            PRIMARY KEY(room, air_id)
         );
         CREATE TABLE IF NOT EXISTS air_receipts (
             room TEXT NOT NULL, kind TEXT NOT NULL, request_id TEXT NOT NULL,
@@ -33,6 +35,14 @@ def initialize_air_schema(db):
             room TEXT NOT NULL, turn_id TEXT NOT NULL, PRIMARY KEY(room, turn_id)
         );
     ''')
+    columns = {row['name'] for row in db.execute('PRAGMA table_info(air_actions)')}
+    for column, declaration in (
+        ('relay_id', 'TEXT'),
+        ('source_room', 'TEXT'),
+        ('source_air_id', 'INTEGER'),
+    ):
+        if column not in columns:
+            db.execute(f'ALTER TABLE air_actions ADD COLUMN {column} {declaration}')
 
 
 @contextmanager
